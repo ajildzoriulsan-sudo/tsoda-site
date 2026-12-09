@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Хоолой таних</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --text:#e8eaf0; --muted:#9aa1b2; --accent:#4f8cff; --ok:#2fbf71; --bad:#e5484d; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .tabs { display:flex; gap:8px; margin-bottom:16px; }
+  .tab { flex:1; padding:10px; border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:10px; cursor:pointer; font-size:0.95rem; }
+  .tab.active { border-color: var(--accent); background:#1d2635; }
+  section.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin-bottom:16px; }
+  section.card h2 { font-size:1.1rem; margin:0 0 6px; }
+  .hint { color: var(--muted); font-size: 0.9rem; margin: 0 0 14px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input[type=text] { flex:1; min-width:160px; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:#0f1218; color:var(--text); font-size:1rem; }
+  button.btn { padding:10px 16px; border-radius:8px; border:none; background:var(--accent); color:white; font-size:0.95rem; cursor:pointer; }
+  button.btn:disabled { opacity:0.45; cursor:not-allowed; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); }
+  button.rec { background: var(--bad); }
+  .meter { height:8px; background:#0f1218; border-radius:4px; overflow:hidden; margin:14px 0 6px; }
+  .meter > div { height:100%; width:0; background:linear-gradient(90deg,var(--ok),var(--accent)); transition: width .05s; }
+  .status { min-height:1.5em; color: var(--muted); font-size:0.9rem; }
+  .prompt { background:#0f1218; border-left:3px solid var(--accent); padding:10px 12px; border-radius:6px; margin:10px 0; font-size:1rem; }
+  .dots { display:flex; gap:6px; margin-top:8px; }
+  .dot { width:14px; height:14px; border-radius:50%; background:var(--line); }
+  .dot.done { background: var(--ok); }
+  ul.people { list-style:none; padding:0; margin:0; }
+  ul.people li { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
+  ul.people li:last-child { border-bottom:none; }
+  .result { font-size:1.4rem; font-weight:600; margin:14px 0 6px; }
+  .result.ok { color: var(--ok); } .result.bad { color: var(--bad); }
+  table.scores { width:100%; border-collapse:collapse; font-size:0.9rem; }
+  table.scores td { padding:6px 4px; border-bottom:1px solid var(--line); }
+  .bar { height:6px; background:var(--accent); border-radius:3px; }
+  label.small { color:var(--muted); font-size:0.85rem; }
+  input[type=range] { width:200px; }
+  .transcript { min-height:120px; background:#0f1218; border:1px solid var(--line); border-radius:8px; padding:12px; white-space:pre-wrap; }
+  .transcript .interim { color: var(--muted); }
+  select { padding:9px; border-radius:8px; background:#0f1218; color:var(--text); border:1px solid var(--line); }
+  .hidden { display:none; }
+  footer { color: var(--muted); font-size:0.8rem; margin-top:24px; }
+</style>
+</head>
+<body>
+<main>
+  <a href="index.html" style="color:var(--muted);text-decoration:none;font-size:.9rem">← Нүүр хуудас</a>
+  <h1 style="margin-top:12px">🎙️ Хоолой таних</h1>
+  <p class="sub">Хоолойгоо бүртгүүлээд, дараа нь ярихад хэн болохыг таньдаг програм. Мөн ярьсныг текст болгоно.</p>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="speaker">Хэн ярьж байна?</button>
+    <button class="tab" data-tab="stt">Яриаг текст болгох</button>
+  </div>
+
+  <!-- ============ SPEAKER RECOGNITION ============ -->
+  <div id="tab-speaker">
+    <section class="card">
+      <h2>1. Хоолойгоо бүртгүүлэх</h2>
+      <p class="hint">Нэрээ бичээд 3 удаа, тус бүр ~4 секунд чанга, тод ярина уу. Чимээгүй орчинд бичвэл илүү сайн танина.</p>
+      <div class="row">
+        <input type="text" id="enrollName" placeholder="Таны нэр (жишээ: Ажилдзориулсан)">
+        <button class="btn" id="enrollBtn">● Бичиж эхлэх</button>
+      </div>
+      <div class="prompt" id="enrollPrompt">Уншина уу: «Сайн байна уу, энэ бол миний хоолой. Би өнөөдөр сайхан өдрийг өнгөрөөж байна.»</div>
+      <div class="dots" id="enrollDots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+      <div class="meter"><div id="meterEnroll"></div></div>
+      <div class="status" id="enrollStatus"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. Таних</h2>
+      <p class="hint">Товчийг дараад ~4 секунд юу ч хамаагүй ярь. Програм бүртгэлтэй хоолойнуудтай харьцуулна.</p>
+      <div class="row">
+        <button class="btn" id="verifyBtn">● Таних</button>
+        <label class="small">Нарийвчлал (босго): <input type="range" id="threshold" min="0.5" max="3" step="0.05" value="1.6"> <span id="thVal">1.60</span></label>
+      </div>
+      <div class="meter"><div id="meterVerify"></div></div>
+      <div class="status" id="verifyStatus"></div>
+      <div class="result" id="verifyResult"></div>
+      <table class="scores" id="scoreTable"></table>
+    </section>
+
+    <section class="card">
+      <h2>Бүртгэлтэй хоолойнууд</h2>
+      <ul class="people" id="peopleList"></ul>
+    </section>
+  </div>
+
+  <!-- ============ SPEECH TO TEXT ============ -->
+  <div id="tab-stt" class="hidden">
+    <section class="card">
+      <h2>Яриаг текст болгох</h2>
+      <p class="hint">Chrome эсвэл Edge хөтөч дээр ажиллана. Хэлээ сонгоод ярь.</p>
+      <div class="row">
+        <select id="sttLang">
+          <option value="mn-MN">Монгол</option>
+          <option value="en-US">English</option>
+          <option value="ru-RU">Русский</option>
+        </select>
+        <button class="btn" id="sttBtn">● Эхлэх</button>
+        <button class="btn ghost" id="sttCopy">Хуулах</button>
+        <button class="btn ghost" id="sttClear">Цэвэрлэх</button>
+      </div>
+      <div class="status" id="sttStatus" style="margin:10px 0"></div>
+      <div class="transcript" id="transcript"></div>
+    </section>
+  </div>
+
+  <footer>Бүх бичлэг зөвхөн таны төхөөрөмж дээр боловсруулагдаж, хөтчид (localStorage) хадгалагдана — хаашаа ч илгээгдэхгүй.
+  Энэ бол энгийн хоолойн хээ (MFCC) дээр суурилсан туршилтын програм; нууц үг, банкны баталгаажуулалтад ашиглахгүй байхыг зөвлөе.</footer>
+</main>
+
+<script>
+/* ---------------------------------------------------------------
+   Audio capture
+---------------------------------------------------------------- */
+const REC_SECONDS = 4;
+let audioCtx = null;
+
+async function recordSeconds(seconds, meterEl) {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false }
+  });
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+  const source = audioCtx.createMediaStreamSource(stream);
+  const analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  source.connect(analyser);
+
+  const chunks = [];
+  const buf = new Float32Array(analyser.fftSize);
+  const sr = audioCtx.sampleRate;
+  const total = Math.floor(seconds * sr);
+  let collected = 0;
+
+  // Collect samples via an AudioWorklet-free approach: ScriptProcessor is widely supported.
+  const proc = audioCtx.createScriptProcessor(4096, 1, 1);
+  source.connect(proc);
+  proc.connect(audioCtx.destination);
+
+  return new Promise(resolve => {
+    let raf;
+    const drawMeter = () => {
+      analyser.getFloatTimeDomainData(buf);
+      let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+      const rms = Math.sqrt(s / buf.length);
+      meterEl.style.width = Math.min(100, rms * 400) + '%';
+      raf = requestAnimationFrame(drawMeter);
+    };
+    drawMeter();
+
+    proc.onaudioprocess = e => {
+      const data = e.inputBuffer.getChannelData(0);
+      chunks.push(new Float32Array(data));
+      collected += data.length;
+      if (collected >= total) {
+        proc.onaudioprocess = null;
+        cancelAnimationFrame(raf);
+        meterEl.style.width = '0%';
+        proc.disconnect(); source.disconnect(); analyser.disconnect();
+        stream.getTracks().forEach(t => t.stop());
+        const out = new Float32Array(collected);
+        let off = 0; for (const c of chunks) { out.set(c, off); off += c.length; }
+        resolve({ samples: out, sampleRate: sr });
+      }
+    };
+  });
+}
+
+/* ---------------------------------------------------------------
+   MFCC feature extraction
+---------------------------------------------------------------- */
+function fftMag2(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2;
+        const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti;
+        re[a] += tr; im[a] += ti;
+        const ncr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = ncr;
+      }
+    }
+  }
+  const half = n / 2 + 1, p = new Float32Array(half);
+  for (let i = 0; i < half; i++) p[i] = re[i] * re[i] + im[i] * im[i];
+  return p;
+}
+
+const melCache = {};
+function melBank(nfft, sr, nMel = 26, fmin = 80, fmax = 7600) {
+  const key = nfft + '_' + sr;
+  if (melCache[key]) return melCache[key];
+  const hz2mel = h => 2595 * Math.log10(1 + h / 700);
+  const mel2hz = m => 700 * (Math.pow(10, m / 2595) - 1);
+  const mMin = hz2mel(fmin), mMax = hz2mel(Math.min(fmax, sr / 2));
+  const pts = [];
+  for (let i = 0; i < nMel + 2; i++) pts.push(Math.floor((nfft + 1) * mel2hz(mMin + (mMax - mMin) * i / (nMel + 1)) / sr));
+  const bank = [];
+  for (let m = 1; m <= nMel; m++) {
+    const f = new Float32Array(nfft / 2 + 1);
+    for (let k = pts[m - 1]; k < pts[m]; k++) f[k] = (k - pts[m - 1]) / Math.max(1, pts[m] - pts[m - 1]);
+    for (let k = pts[m]; k < pts[m + 1]; k++) f[k] = (pts[m + 1] - k) / Math.max(1, pts[m + 1] - pts[m]);
+    bank.push(f);
+  }
+  return (melCache[key] = bank);
+}
+
+const N_CEP = 13;
+function extractMFCC(samples, sr) {
+  // pre-emphasis
+  const x = new Float32Array(samples.length);
+  x[0] = samples[0];
+  for (let i = 1; i < samples.length; i++) x[i] = samples[i] - 0.97 * samples[i - 1];
+
+  const frameLen = Math.round(0.025 * sr), hop = Math.round(0.010 * sr);
+  let nfft = 1; while (nfft < frameLen) nfft <<= 1;
+  const win = new Float32Array(frameLen);
+  for (let i = 0; i < frameLen; i++) win[i] = 0.54 - 0.46 * Math.cos(2 * Math.PI * i / (frameLen - 1));
+  const bank = melBank(nfft, sr);
+
+  const frames = [], energies = [];
+  for (let start = 0; start + frameLen <= x.length; start += hop) {
+    const re = new Float32Array(nfft), im = new Float32Array(nfft);
+    let e = 0;
+    for (let i = 0; i < frameLen; i++) { const v = x[start + i] * win[i]; re[i] = v; e += v * v; }
+    const pow = fftMag2(re, im);
+    const logMel = bank.map(f => { let s = 0; for (let k = 0; k < f.length; k++) s += f[k] * pow[k]; return Math.log(s + 1e-10); });
+    const c = new Float32Array(N_CEP);
+    const M = logMel.length;
+    for (let n = 0; n < N_CEP; n++) {
+      let s = 0; for (let m = 0; m < M; m++) s += logMel[m] * Math.cos(Math.PI * n * (m + 0.5) / M);
+      c[n] = s;
+    }
+    frames.push(c); energies.push(10 * Math.log10(e + 1e-12));
+  }
+
+  // Voice activity detection: keep frames within 30 dB of the loudest ones
+  const sorted = [...energies].sort((a, b) => b - a);
+  const ref = sorted[Math.floor(sorted.length * 0.05)] ?? -100;
+  const voiced = frames.filter((_, i) => energies[i] > ref - 30 && energies[i] > -60);
+  return { voiced, total: frames.length };
+}
+
+// Fixed-length voiceprint: mean + std of c1..c12 and of their deltas
+function voiceprint(frames) {
+  const D = N_CEP - 1, n = frames.length;
+  const feats = frames.map(f => Array.from(f.slice(1)));
+  const deltas = feats.map((f, i) => {
+    const a = feats[Math.max(0, i - 1)], b = feats[Math.min(n - 1, i + 1)];
+    return f.map((_, d) => (b[d] - a[d]) / 2);
+  });
+  const stats = rows => {
+    const mean = new Array(D).fill(0), sd = new Array(D).fill(0);
+    rows.forEach(r => r.forEach((v, d) => mean[d] += v / n));
+    rows.forEach(r => r.forEach((v, d) => sd[d] += (v - mean[d]) ** 2 / n));
+    return [...mean, ...sd.map(Math.sqrt)];
+  };
+  return [...stats(feats), ...stats(deltas)];
+}
+
+/* ---------------------------------------------------------------
+   Profiles (stored in localStorage)
+---------------------------------------------------------------- */
+const STORE = 'voiceProfiles_v1';
+const loadProfiles = () => JSON.parse(localStorage.getItem(STORE) || '{}');
+const saveProfiles = p => localStorage.setItem(STORE, JSON.stringify(p));
+
+function buildModel(prints) {
+  const D = prints[0].length;
+  const mean = new Array(D).fill(0);
+  prints.forEach(p => p.forEach((v, d) => mean[d] += v / prints.length));
+  return { mean, prints };
+}
+
+// Global per-dimension scale across every enrolled sample, so all speakers are compared on one ruler
+function globalScale(profiles) {
+  const all = Object.values(profiles).flatMap(p => p.prints);
+  const D = all[0].length, mu = new Array(D).fill(0), sd = new Array(D).fill(0);
+  all.forEach(p => p.forEach((v, d) => mu[d] += v / all.length));
+  all.forEach(p => p.forEach((v, d) => sd[d] += (v - mu[d]) ** 2 / all.length));
+  return sd.map(v => Math.max(Math.sqrt(v), 0.5));
+}
+
+function dist(a, b, scale) {
+  let s = 0; for (let d = 0; d < a.length; d++) s += ((a[d] - b[d]) / scale[d]) ** 2;
+  return Math.sqrt(s / a.length);
+}
+
+// Typical spread of a speaker's own samples — used to normalise the score
+function selfSpread(model, scale) {
+  const ds = model.prints.map(p => dist(p, model.mean, scale));
+  return Math.max(0.25, ds.reduce((a, b) => a + b, 0) / ds.length);
+}
+
+/* ---------------------------------------------------------------
+   UI
+---------------------------------------------------------------- */
+const $ = id => document.getElementById(id);
+const ENROLL_TAKES = 3;
+const prompts = [
+  'Уншина уу: «Сайн байна уу, энэ бол миний хоолой. Би өнөөдөр сайхан өдрийг өнгөрөөж байна.»',
+  'Уншина уу: «Монгол орны тал нутаг өргөн уудам, тэнгэр нь цэлмэг хөх өнгөтэй.»',
+  'Уншина уу: «Нэг, хоёр, гурав, дөрөв, тав, зургаа, долоо, найм, ес, арав.»'
+];
+let busy = false;
+
+function renderPeople() {
+  const profiles = loadProfiles(), ul = $('peopleList');
+  ul.innerHTML = '';
+  const names = Object.keys(profiles);
+  if (!names.length) { ul.innerHTML = '<li style="color:var(--muted)">Одоогоор бүртгэл алга.</li>'; return; }
+  names.forEach(name => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>👤 ${escapeHtml(name)} <span style="color:var(--muted);font-size:.85rem">(${profiles[name].prints.length} бичлэг)</span></span>`;
+    const del = document.createElement('button');
+    del.className = 'btn ghost'; del.textContent = 'Устгах';
+    del.onclick = () => { if (confirm(name + '-г устгах уу?')) { const p = loadProfiles(); delete p[name]; saveProfiles(p); renderPeople(); } };
+    li.appendChild(del); ul.appendChild(li);
+  });
+}
+const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function captureVoiceprint(meterEl, statusEl) {
+  const { samples, sampleRate } = await recordSeconds(REC_SECONDS, meterEl);
+  statusEl.textContent = 'Боловсруулж байна…';
+  await new Promise(r => setTimeout(r, 10));
+  const { voiced, total } = extractMFCC(samples, sampleRate);
+  if (voiced.length < total * 0.2 || voiced.length < 60) throw new Error('Хоолой хангалттай сонсогдсонгүй. Микрофонд ойртож, чанга ярина уу.');
+  return voiceprint(voiced);
+}
+
+$('enrollBtn').onclick = async () => {
+  if (busy) return;
+  const name = $('enrollName').value.trim();
+  if (!name) { $('enrollStatus').textContent = 'Эхлээд нэрээ бичнэ үү.'; return; }
+  busy = true; $('enrollBtn').disabled = $('verifyBtn').disabled = true;
+  const dots = [...document.querySelectorAll('#enrollDots .dot')];
+  dots.forEach(d => d.classList.remove('done'));
+  const prints = [];
+  try {
+    for (let i = 0; i < ENROLL_TAKES; i++) {
+      $('enrollPrompt').textContent = prompts[i % prompts.length];
+      for (let c = 3; c > 0; c--) { $('enrollStatus').textContent = `${i + 1}/${ENROLL_TAKES}-р бичлэг ${c}…`; await new Promise(r => setTimeout(r, 700)); }
+      $('enrollStatus').textContent = `🔴 Ярьж байна… (${i + 1}/${ENROLL_TAKES})`;
+      prints.push(await captureVoiceprint($('meterEnroll'), $('enrollStatus')));
+      dots[i].classList.add('done');
+    }
+    const profiles = loadProfiles();
+    const prev = profiles[name]?.prints || [];
+    profiles[name] = buildModel([...prev, ...prints]);
+    saveProfiles(profiles);
+    $('enrollStatus').textContent = `✅ «${name}» амжилттай бүртгэгдлээ!`;
+    renderPeople();
+  } catch (e) {
+    $('enrollStatus').textContent = '⚠️ ' + (e.name === 'NotAllowedError' ? 'Микрофон ашиглах зөвшөөрөл өгнө үү.' : e.message);
+  } finally {
+    busy = false; $('enrollBtn').disabled = $('verifyBtn').disabled = false;
+    $('enrollPrompt').textContent = prompts[0];
+  }
+};
+
+$('threshold').oninput = e => $('thVal').textContent = (+e.target.value).toFixed(2);
+
+$('verifyBtn').onclick = async () => {
+  if (busy) return;
+  const profiles = loadProfiles();
+  if (!Object.keys(profiles).length) { $('verifyStatus').textContent = 'Эхлээд хоолойгоо бүртгүүлнэ үү.'; return; }
+  busy = true; $('enrollBtn').disabled = $('verifyBtn').disabled = true;
+  $('verifyResult').textContent = ''; $('scoreTable').innerHTML = '';
+  try {
+    $('verifyStatus').textContent = '🔴 Ярьж байна…';
+    const vp = await captureVoiceprint($('meterVerify'), $('verifyStatus'));
+    const scale = globalScale(profiles);
+    const th = +$('threshold').value;
+    const scored = Object.entries(profiles).map(([name, p]) => {
+      const model = buildModel(p.prints);
+      return { name, score: dist(vp, model.mean, scale) / selfSpread(model, scale) };
+    }).sort((a, b) => a.score - b.score);
+
+    const best = scored[0];
+    const el = $('verifyResult');
+    if (best.score <= th) {
+      const conf = Math.round(100 - 50 * best.score / th);
+      el.className = 'result ok';
+      el.textContent = `✅ Энэ бол ${best.name} байна! (итгэл ~${conf}%)`;
+    } else {
+      el.className = 'result bad';
+      el.textContent = '❌ Танихгүй хоолой байна.';
+    }
+    $('verifyStatus').textContent = 'Оноо бага байх тусам ойролцоо. Босгоос (' + th.toFixed(2) + ') бага бол танина.';
+    $('scoreTable').innerHTML = scored.map(s =>
+      `<tr><td>${escapeHtml(s.name)}</td><td style="width:50%"><div class="bar" style="width:${Math.max(4, 100 - s.score * 25)}%;background:${s.score <= th ? 'var(--ok)' : 'var(--bad)'}"></div></td><td style="text-align:right">${s.score.toFixed(2)}</td></tr>`
+    ).join('');
+  } catch (e) {
+    $('verifyStatus').textContent = '⚠️ ' + (e.name === 'NotAllowedError' ? 'Микрофон ашиглах зөвшөөрөл өгнө үү.' : e.message);
+  } finally {
+    busy = false; $('enrollBtn').disabled = $('verifyBtn').disabled = false;
+  }
+};
+
+/* ---------------------------------------------------------------
+   Speech to text (Web Speech API)
+---------------------------------------------------------------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog = null, listening = false, finalText = '';
+
+function renderTranscript(interim = '') {
+  $('transcript').innerHTML = escapeHtml(finalText) + (interim ? `<span class="interim">${escapeHtml(interim)}</span>` : '');
+}
+
+if (!SR) {
+  $('sttStatus').textContent = '⚠️ Энэ хөтөч яриа таних боломжгүй. Chrome эсвэл Edge ашиглана уу.';
+  $('sttBtn').disabled = true;
+}
+
+$('sttBtn').onclick = () => {
+  if (listening) { recog.stop(); return; }
+  recog = new SR();
+  recog.lang = $('sttLang').value;
+  recog.continuous = true;
+  recog.interimResults = true;
+  recog.onstart = () => { listening = true; $('sttBtn').textContent = '■ Зогсоох'; $('sttBtn').classList.add('rec'); $('sttStatus').textContent = '🔴 Сонсож байна…'; };
+  recog.onend = () => { listening = false; $('sttBtn').textContent = '● Эхлэх'; $('sttBtn').classList.remove('rec'); $('sttStatus').textContent = 'Зогссон.'; renderTranscript(); };
+  recog.onerror = e => { $('sttStatus').textContent = '⚠️ Алдаа: ' + (e.error === 'not-allowed' ? 'микрофоны зөвшөөрөл өгнө үү' : e.error); };
+  recog.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t.trim() + ' '; else interim += t;
+    }
+    renderTranscript(interim);
+  };
+  recog.start();
+};
+$('sttCopy').onclick = () => navigator.clipboard.writeText(finalText.trim()).then(() => $('sttStatus').textContent = '📋 Хуулагдлаа.');
+$('sttClear').onclick = () => { finalText = ''; renderTranscript(); };
+
+/* ---------------------------------------------------------------
+   Tabs
+---------------------------------------------------------------- */
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
+  $('tab-speaker').classList.toggle('hidden', b.dataset.tab !== 'speaker');
+  $('tab-stt').classList.toggle('hidden', b.dataset.tab !== 'stt');
+});
+
+renderPeople();
+</script>
+</body>
+</html>
